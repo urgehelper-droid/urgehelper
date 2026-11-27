@@ -31,7 +31,7 @@
 <meta name="twitter:description" content="Free, private help for the moment an urge hits, built on research.">
 <meta name="twitter:image" content="https://urgehelper.com/og.png">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://accounts.google.com/gsi/ https://abacus.jasoncameron.dev; frame-src https://accounts.google.com/gsi/; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://accounts.google.com/gsi/ https://abacus.jasoncameron.dev https://formsubmit.co; frame-src https://accounts.google.com/gsi/; object-src 'none'; base-uri 'none'; form-action 'none'">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
  {"@type":"WebSite","@id":"https://urgehelper.com/#site","name":"Urge Helper","alternateName":["UrgeHelper","urgehelper.com"],"url":"https://urgehelper.com/","inLanguage":"en"},
@@ -242,6 +242,9 @@ body.no-select,body.no-select *{-webkit-user-select:none!important;user-select:n
 .facts div{text-align:center}
 .facts b{display:block;font-size:22px;font-weight:400;font-variant-numeric:tabular-nums}
 .line-note{font-size:15px;color:var(--text);text-align:center;line-height:1.5}
+.fb{display:flex;flex-direction:column;gap:10px;width:100%;max-width:400px;margin:22px auto 0}
+.fb textarea{resize:vertical;min-height:84px}
+.fb .label{text-align:center}.fb .chips{justify-content:center}
 .line-note.warn{color:#ffb4ad}
 
 /* no visible scrollbars; content still scrolls */
@@ -683,7 +686,7 @@ body.in-flow .lime-bg.flow-bg,body.on-dash .lime-bg.flow-bg{opacity:1}
   <dl class="about-faq">
     <dt>Is Urge Helper free?</dt><dd>Yes. No ads, no subscription, no payment of any kind.</dd>
     <dt>Do I need an account?</dt><dd>No. You can start a session right away. Signing in only lets you keep your promise, journal and progress on this device.</dd>
-    <dt>Is it private?</dt><dd>Yes. There are no trackers or cookies. The only things counted are anonymous totals: how many people have visited, pressed Help me now and made an account, plus total visits and total time spent on the site. Your promise, journal and history stay in your own browser.</dd>
+    <dt>Is it private?</dt><dd>Yes. There are no trackers or cookies. The only things counted are anonymous totals: how many people have visited, pressed Help me now and made an account, plus total visits and total time spent on the site. Your promise, journal and history stay in your own browser. Feedback is only sent if you choose to send it.</dd>
     <dt>How long does a session take?</dt><dd>About 10 to 15 minutes, a little longer if the urge is strong. You can keep going if it hasn’t passed.</dd>
     <dt>Does it work?</dt><dd>Each technique has research behind it, mostly from studies on porn use, cravings and habits. The full list is under Science. This exact sequence hasn’t been tested as a whole.</dd>
     <dt>Is this therapy?</dt><dd>No. It’s a tool for the moment an urge hits. If urges feel compulsive or distressing, a therapist who does CBT or ACT has the strongest evidence.</dd>
@@ -1544,6 +1547,25 @@ R.plan=()=>{
   };
 };
 
+/* Feedback goes by email through FormSubmit. Only what they tap and type is sent: no session data, no account details.
+   The service can take a while to answer, so it sends in the background and still finishes if they tap Done. */
+const FEEDBACK_URL='https://formsubmit.co/ajax/urgehelper@gmail.com';
+function feedbackCard(){
+  const w=document.createElement('div'); w.className='fb';
+  w.innerHTML='<p class="label">Did this help? Tell the person who makes Urge Helper. It’s optional and anonymous.</p>';
+  const c=chips(['Helped a lot','Helped a little','Didn’t help'],false);
+  const t=document.createElement('textarea'); t.className='input'; t.rows=3; t.maxLength=1500; t.setAttribute('aria-label','Your feedback'); t.placeholder='Anything to change or add? Please leave out your name and email.';
+  const send=pill('Send feedback','pill glass'); send.disabled=true;
+  const st=document.createElement('p'); st.className='label'; st.setAttribute('aria-live','polite');
+  const ready=()=>{ send.disabled=!(c.values().length||t.value.trim()); };
+  c.addEventListener('change',ready); t.addEventListener('input',ready);
+  send.onclick=()=>{ send.disabled=true; send.textContent='Sending…'; st.textContent='';
+    fetch(FEEDBACK_URL,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},credentials:'omit',referrerPolicy:'strict-origin',keepalive:true,
+      body:JSON.stringify({_subject:'Urge Helper feedback',_template:'box',_captcha:'false',helped:c.values()[0]||'(not picked)',message:t.value.trim()||'(none)'})})
+      .then(r=>r.json()).then(j=>{ if(String(j.success)!=='true') throw 0; w.innerHTML='<p class="line-note">Thank you. That goes straight to the person who makes this.</p>'; })
+      .catch(()=>{ send.disabled=false; send.textContent='Try again'; st.textContent='Couldn’t send it. Check your connection and try again.'; }); };
+  w.append(c,t,send,st); return w;
+}
 function finish(){
   teardown(); app.finished=true; progress(STEPS.length,true); setLabel('Complete'); Sky.to(1,3200);
   const s=app.session; s.end=Date.now(); const log=Store.get('sessions',[]); log.push(s); Store.set('sessions',log.slice(-300)); finishEntry(s);
@@ -1557,6 +1579,7 @@ function finish(){
     <div class="facts"><div><b>${mins}</b><span class="mono">minutes</span></div><div><b>${s.done.length}</b><span class="mono">steps</span></div><div><b>${log.length}</b><span class="mono">total</span></div></div>
     ${s.plan?.iff&&s.plan?.then?`<p class="line-note">If I’m ${esc(s.plan.iff.toLowerCase())}, I’ll ${esc(s.plan.then.toLowerCase())}.</p>`:''}
     ${pat}${n>=3?`<p class="line-note warn">That’s ${n} times today. It’s been a rough one, and that’s okay. When it’s this often, a therapist who does CBT or ACT can help more than any app can. If you’re thinking about harming yourself, you can call or text 988, any time.</p>`:''}`;
+  b.append(feedbackCard());
   const h=pill('Done'); h.onclick=exitFlow; b.actions.append(h);
   if(!app.user){ b.insertAdjacentHTML('beforeend',`<p class="line-note" style="color:var(--muted)">${s.journaled?'Your journal entry isn’t saved yet. Make a free account to keep it, along with today’s date, what set it off and your before and after ratings.':'Want to keep this? Make a free account to save your sessions, count your days and keep a journal.'}</p>`);
     const sv=pill('Save my progress','pill glass'); sv.onclick=()=>openLogin(); b.actions.append(sv); }
