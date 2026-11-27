@@ -46,3 +46,10 @@ details p{margin:10px 0 0}
 .paper p{margin:0}
 footer{max-width:680px;margin:0 auto;padding:24px 16px 48px;border-top:1px solid var(--hair)}
 footer p{font-size:14px;color:var(--muted)}
+.top nav a.nav-help{color:var(--lime);font-weight:600}
+.crumbs{margin:24px 0 -16px;font-size:14px}
+.crumbs a{color:var(--muted);text-decoration:none}
+.crumbs a:hover{color:var(--text)}
+.all{margin:16px 0 0;font-size:15px}
+.hub h2{margin-top:36px}
+.hub .cards{margin-top:12px}
