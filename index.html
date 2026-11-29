@@ -961,7 +961,7 @@ const Music=(()=>{
    Each clip is named by a hash of the exact line on screen; lines without a clip stay silent.
    The music dips while he talks. */
 const Voice=(()=>{
-  const IDS=new Set('fac8b966 7a0a88be 8d525c83 c3b7aee1 e14466a1 85145efe 3a57faad b2a6c429 5ba35a53 0f40e544 e0d36697 e2e0ec4f 2e5d0def d37c5a5b 297343e1 b0dbd58b a320c469 776af162 520c09e2 5a24cee6 beee7f71 8099432a b97cf03e 89e1f7cd b07c7e48 c22046ee eec19ead 9a12f6e0 e3c67444 ffeba157 34428be6 c0e9462d b8014c9b 97a1b117 f34c849e 95f6e523 1afa5e96 a6603ac5 0e043411 976ec59b 123f5e7d 691b09f1 69046aa3 35fa6928 bd4ebb31 1f59a4fd 0cd145a0 8e399daf ffcfe3e1 cb4f7a86 3a395c92 9c63bc66 a3ebe1d8 883866e2 7281332f b91fe6f0 fe682258 e6078885 3e9e06c5 3fbce837 18224840 32ddd54d 8e346ff8 124ce8e5 6081ff3f 9be31d6c d3dd7a2a 475eb63c 631823b3 3fa0a867 cd5bdbb4'.split(' '));
+  const IDS=new Set('fac8b966 7a0a88be 8d525c83 c3b7aee1 e14466a1 85145efe 3a57faad b2a6c429 5ba35a53 0f40e544 e0d36697 e2e0ec4f 2e5d0def d37c5a5b 297343e1 b0dbd58b a320c469 776af162 520c09e2 5a24cee6 beee7f71 8099432a b97cf03e 89e1f7cd b07c7e48 c22046ee eec19ead 9a12f6e0 e3c67444 ffeba157 34428be6 c0e9462d b8014c9b 97a1b117 f34c849e 95f6e523 1afa5e96 a6603ac5 0e043411 976ec59b 123f5e7d 691b09f1 69046aa3 35fa6928 bd4ebb31 1f59a4fd 0cd145a0 8e399daf ffcfe3e1 cb4f7a86 3a395c92 9c63bc66 a3ebe1d8 883866e2 7281332f b91fe6f0 fe682258 e6078885 3e9e06c5 3fbce837 18224840 32ddd54d 8e346ff8 124ce8e5 6081ff3f 9be31d6c d3dd7a2a 475eb63c 631823b3 3fa0a867 cd5bdbb4 84b4d01a 02aea2d2 9227324b e09662c9 fa2b5779 925f5600 57517032 1ac445f4 fc65fdda 662ff115 7797e42f 3257bdc6 3b07d80d 8eea4184 1a074d70 a8ca85a4 0dea316f 0869b4e0 10d95361'.split(' '));
   const hash=t=>{ let x=5381; for(const ch of t.trim()) x=(((x<<5)+x)+ch.codePointAt(0))>>>0; return x.toString(16).padStart(8,'0'); };
   const el=new Audio(); el.preload='auto'; let on=true;
   el.onended=el.onpause=()=>Music.duck(false);
@@ -1030,7 +1030,7 @@ function setPath(k){
   const hi=start>=HIGH;
   /* strong urge: cut off access, a longer round of movement, distraction first, then a silent muscle hold */
   STEPS=(hi?['rate','away','lock','why','move',...tr.hi,'hold','surf','forward','meaning','journal','plan']
-           :['rate','away','why','move',...tr.path,'forward','surf','meaning','journal','plan']).map(id=>({id,...STEP_INFO[id]}));
+           :['rate','away','why','move',...tr.path,'forward','surf','meaning','journal',...(Store.get('blocked',0)?[]:['lock']),'plan']).map(id=>({id,...STEP_INFO[id]}));
   if(hi) STEPS.find(x=>x.id==='move').est='3 min';
   const p=$('#prog'); if(p) p.innerHTML='';
 }
@@ -1073,7 +1073,7 @@ function go(i){
   progress(i); setLabel(`${st.label} · ${st.est}`); Sky.to(.1+.85*(i/STEPS.length));
   R[st.id]();
 }
-function next(skipped){ const st=STEPS[app.idx]; if(st) (skipped?app.session.skipped:app.session.done).push(st.id); app.idx+1<STEPS.length?go(app.idx+1):finish(); }
+function next(skipped){ const st=STEPS[app.idx]; if(st) (skipped?app.session.skipped:app.session.done).push(st.id); app.idx+1<STEPS.length?go(app.idx+1):app.afterMode?afterStage():finish(); }
 function jump(id){ go(STEPS.findIndex(s=>s.id===id)); }
 
 function pill(text,cls='pill'){ const b=document.createElement('button'); b.type='button'; b.className=cls; b.textContent=text; return b; }
@@ -1230,8 +1230,16 @@ R.meaning=()=>{
   const go1=pill('Start'); go1.disabled=true; c.addEventListener('change',()=>go1.disabled=!c.values()[0]); b.actions.append(go1);
   go1.onclick=()=>{
     const pick=c.values()[0]; app.session.meaning=pick;
-    const P=[`Picture it: ${pick[0].toLowerCase()+pick.slice(1)}.`,'See it clearly. A face, a place, a moment.','Why does it matter to you?','Who do you want to become?',
-      'Picture that version of you, a year from now.','What would they want you to do in the next ten minutes?','Hold onto that. It’s bigger than this urge.'];
+    /* Each choice gets its own lines. Before, every pick fell through to the "who you want to be" script. */
+    const MID={
+      'Someone I love':['Picture their face. Hear their voice.','Think about who you want to be around them.','What would they want you to do in the next ten minutes?'],
+      'Who I want to be':['Who do you want to become?','Picture that version of you, a year from now.','What would they want you to do in the next ten minutes?'],
+      'A goal I’m working toward':['Picture the day you reach it. Where are you? Who’s there?','Think about what it takes from you, day by day.','Spend the next ten minutes on that, not on this.'],
+      'My faith or values':['Name the value. One word is enough.','Think of a time you lived by it, even when it was hard.','What does it ask of you in the next ten minutes?'],
+      'My health':['Picture yourself rested, clear-headed, with energy to spare.','Think about how you want to feel when you wake up tomorrow.','What would help your body most in the next ten minutes?'],
+      'The people counting on me':['Picture them. See their faces.','Think about what they need from you, and what you want to give them.','What would they want you to do in the next ten minutes?']
+    }[pick]||[];
+    const P=[`Picture it: ${pick[0].toLowerCase()+pick.slice(1)}.`,'See it clearly. A face, a place, a moment.','Why does it matter to you?',...MID,'Hold onto that. It’s bigger than this urge.'];
     const b2=screen({title:'',skip:false});
     b2.innerHTML=`<div class="center"><p class="prompt fade-swap" data-p></p></div><p class="clock" data-left></p>`;
     const el=$('[data-p]',b2), per=9; let shown=-1;
@@ -1285,7 +1293,8 @@ R.walk=()=>{
 
 /* Strong urge: make acting on it harder right now (stimulus control, the core of the CBT programs). */
 R.lock=()=>{
-  const b=screen({title:'Lock it down.',sub:'While it’s this strong, make it harder to act on. Turn on a blocker now. It takes a minute, and you’ll keep this open the whole time.'});
+  const late=STEPS.findIndex(x=>x.id==='lock')>STEPS.findIndex(x=>x.id==='move');
+  const b=screen({title:'Lock it down.',sub:late?'The moment this ends is when urges most often sneak back. Make it harder to act on before then. Turn on a blocker now. It takes a minute.':'While it’s this strong, make it harder to act on. Turn on a blocker now. It takes a minute, and you’ll keep this open the whole time.'});
   const c=chips(['I turned on adult-site blocking','I set a Screen Time limit','It’s already on']);
   b.append(c);
   b.insertAdjacentHTML('beforeend',`<details class="howto"><summary>How do I do this?</summary>
@@ -1293,7 +1302,7 @@ R.lock=()=>{
     <p><b>Android</b> Turn on SafeSearch in the Google app, or install a free content blocker from the Play Store.</p>
     <p><b>Mac</b> System Settings → Screen Time → Content &amp; Privacy → Limit Adult Websites.</p>
     <p><b>Tip</b> Give the passcode to someone you trust, or pick one you won’t remember easily.</p></details>`);
-  const d=pill('Done'); d.disabled=true; c.addEventListener('change',()=>d.disabled=!c.values().length); d.onclick=()=>{ app.session.locked=c.values(); next(); };
+  const d=pill('Done'); d.disabled=true; c.addEventListener('change',()=>d.disabled=!c.values().length); d.onclick=()=>{ app.session.locked=c.values(); if(c.values().some(v=>v!=='I set a Screen Time limit')) Store.set('blocked',Date.now()); next(); };
   b.actions.append(d);
   Voice.say('Make it harder to act on. Turn on a content blocker or a Screen Time limit.');
 };
@@ -1497,30 +1506,37 @@ function Figure(cv){
 }
 R.move=()=>{
   const hi=(app.session.ratings.start??0)>=HIGH, main=hi?'pushplus':'push';
-  const b=screen({title:hi?'Get up. 20 pushups, then keep moving.':'Get up. Drop and do 20.',sub:hi?'A strong urge needs a longer round. 20 pushups, then a couple of minutes of steady movement. Keeping it going matters more than going all out.':'20 pushups, right now. Knees on the floor totally counts. Of everything here, moving does the most to cut a craving.',early:true});
+  const b=screen({title:hi?'Get up. Pushups, then keep moving.':'Get up. Drop and do pushups.',sub:hi?'A strong urge needs a longer round. 10 or 20 pushups, then a couple of minutes of steady movement. Keeping it going matters more than going all out.':'10 or 20, right now. Knees on the floor totally counts. Of everything here, moving does the most to cut a craving.',early:true});
   b.innerHTML=`<div class="center" style="min-height:200px"><canvas id="figure"></canvas></div>`;
   Figure($('#figure',b)).set('Pushups');
-  const go1=pill('Start'); go1.onclick=()=>run(main);
+  const go10=pill('Do 10'), go20=pill('Do 20');
+  go10.onclick=()=>{ app.session.pushN=10; run(main); }; go20.onclick=()=>{ app.session.pushN=20; run(main); };
+  const pair=document.createElement('div'); pair.style.cssText='display:flex;gap:10px;width:100%'; [go10,go20].forEach(x=>{ x.style.flex='1'; pair.append(x); });
   const other=pill('Other ways to move','pill glass');
   other.onclick=()=>{ const b2=screen({title:'Pick how you’ll move.',sub:'Whatever you pick, start by leaving the room.',early:true});
     b2.innerHTML=`<div class="list">${Object.entries(PROGRAMS).map(([k,p])=>`<button type="button" class="row-btn" data-k="${k}"><div><b>${p.name}</b><span>${p.desc}</span></div>${p.tag?`<em>${p.tag}</em>`:''}</button>`).join('')}</div>`;
-    $$('.row-btn',b2).forEach(x=>x.onclick=()=>run(x.dataset.k)); };
-  b.actions.append(go1,other);
-  Voice.say('Drop and do twenty pushups.');
+    $$('.row-btn',b2).forEach(x=>x.onclick=()=>{ app.session.pushN=20; run(x.dataset.k); }); };
+  b.actions.append(pair,other);
+  if(hi) Voice.say('Drop and do twenty pushups.');
   function run(k){
     teardown(); wake(); app.session.tier=k;
-    const P=PROGRAMS[k], total=P.iv.reduce((a,x)=>a+x.s,0);
+    const N=app.session.pushN||20, isPush=k==='push'||k==='pushplus';
+    /* 10 pushups get a shorter clock. Either way they can tap Done the moment they hit the number. */
+    const P=isPush&&N===10?{...PROGRAMS[k],iv:PROGRAMS[k].iv.map(x=>x.n==='Pushups'?{...x,s:k==='push'?60:50}:x)}:PROGRAMS[k], total=P.iv.reduce((a,x)=>a+x.s,0);
     const b2=screen({title:'',skip:true});
     b2.innerHTML=`<div class="ex"><canvas id="figure"></canvas><p class="ex-name fade-swap" data-name>Get ready</p><p class="ex-time" data-t>0:05</p><p class="clock" data-nx></p></div>
       <div style="flex:1"></div><div class="thin"><i data-p></i></div><p class="clock" data-left>Put the phone down. Come back when you’re done.</p>`;
     const fig=Figure($('#figure',b2)); fig.set(P.iv[0].n);
-    const done=pill(k==='push'?'Done, I did 20':'Done'); done.onclick=()=>next();
-    if(k!=='push') done.style.display='none';
+    const done=pill(isPush?'Done, I did '+N:'Done'); let pushDone=k!=='pushplus';
+    /* In "pushups, then keep moving", Done skips the rest of the pushup clock and goes straight to the next move. */
+    done.onclick=()=>{ if(pushDone) return next(); pushDone=true; start=Date.now()-P.iv[0].s*1000; done.style.display='none'; done.textContent='Done'; };
+    if(!isPush) done.style.display='none';
     const early=pill('Move on','pill glass'); early.style.display='none'; early.onclick=()=>next();
     b2.actions.append(done);
-    const label=n=>(k==='push'||k==='pushplus')&&n==='Pushups'?'20 pushups':n;
-    Voice.say('Put your phone face down. '+(k==='push'||k==='pushplus'?'Twenty pushups':P.iv[0].n)+'. Starting in five.');
-    const start=Date.now()+5000, nm=$('[data-name]',b2); let li=-1; const cued=new Set();
+    const label=n=>isPush&&n==='Pushups'?N+' pushups':n;
+    Voice.say('Put your phone face down. '+(isPush?(N===10?'Ten':'Twenty')+' pushups':P.iv[0].n)+'. Starting in five.');
+    let start=Date.now()+5000;
+    const nm=$('[data-name]',b2); let li=-1; const cued=new Set();
     const rename=t=>{ nm.classList.add('out'); setTimeout(()=>{ nm.textContent=t; nm.classList.remove('out'); },220); };
     every(200,()=>{ const el=(Date.now()-start)/1000;
       if(el<0){ $('[data-t]',b2).textContent=fmt(-el); $('[data-nx]',b2).textContent='First · '+label(P.iv[0].n); return; }
@@ -1528,7 +1544,8 @@ R.move=()=>{
       if(i>=P.iv.length){ if(li!==-2){ li=-2; fig.set('Rest'); rename('Done'); $('[data-t]',b2).textContent='0:00'; $('[data-nx]',b2).textContent=''; $('[data-p]',b2).style.width='100%';
           done.style.display=''; showLater(done); early.style.display='none'; Voice.say('That’s it. Nice work.'); } return; }
       const iv=P.iv[i], into=el-acc;
-      if(i!==li){ li=i; fig.set(iv.n); rename(label(iv.n)); const nx=P.iv[i+1]; $('[data-nx]',b2).textContent=nx?'Next · '+nx.n:(k==='push'?'Tap done when you hit 20':'Last one');
+      if(i!==li){ li=i; fig.set(iv.n); rename(label(iv.n)); const nx=P.iv[i+1]; $('[data-nx]',b2).textContent=isPush&&iv.n==='Pushups'?'Tap done when you hit '+N:nx?'Next · '+nx.n:'Last one';
+        if(k==='pushplus'&&i>0&&!pushDone){ pushDone=true; done.style.display='none'; done.textContent='Done'; }
         Voice.say(iv.rest?'Rest. Next, '+(nx?nx.n.toLowerCase():'the finish')+'.':label(iv.n)+'. Go.'); }
       if(iv.cues) for(const [t,l] of Object.entries(iv.cues)) if(into>=+t&&!cued.has(t)){ cued.add(t); Voice.say(l); }
       if(!iv.rest&&iv.s-into<=3.2&&!cued.has('c'+i)){ cued.add('c'+i); Voice.say('Three. Two. One.'); }
@@ -1627,16 +1644,19 @@ R.plan=()=>{
     if(tr){ [...i.children].find(x=>x.textContent===tr.iff)?.click(); [...t.children].find(x=>x.textContent===tr.then)?.click(); }
     const lab=s=>{ const p=document.createElement('p'); p.className='label'; p.textContent=s; return p; };
     const own=document.createElement('input'); own.className='input'; own.id='hourOwn'; own.placeholder='Or write your own'; own.maxLength=60;
-    b2.append(lab('For the next hour I’ll'),h,own,lab('Next time, if I’m'),i,lab('then I’ll'),t);
+    b2.append(lab('When this ends and the phone’s still in my hand, I’ll'),h,own,lab('Next time, if I’m'),i,lab('then I’ll'),t);
     b2.actions.append(holdBtn('Hold to finish',()=>{ app.session.plan={hour:own.value.trim()||h.values()[0]||'',iff:i.values()[0]||'',then:t.values()[0]||''}; next(); },'Done'));
   };
-  c.onclick=()=>{
-    if((app.session.ratings.end??0)<4) return lock();
+  /* Whatever number they pick, they can say they're not okay yet and keep going. */
+  const nope=pill('Not good yet, keep going','pill glass'); b.actions.append(nope);
+  nope.onclick=()=>{ app.session.notGood=(app.session.notGood||0)+1; (app.session.extended||0)<EXTRA.length?keepGoing():still(); };
+  c.onclick=()=>{ if((app.session.ratings.end??0)<4) return lock(); still(); };
+  function still(){
     const more=(app.session.extended||0)<EXTRA.length;
-    const b3=screen({title:'Still pulling at you?',sub:more?'That’s normal. Some urges take longer to pass, and this one isn’t done yet. Let’s keep going. You can stop whenever you’re ready.':'You’ve stayed with it a long time, and that counts. If urges keep coming back this strong, a therapist who does CBT or ACT can help more than any app.',skip:false});
+    const b3=screen({title:'Still pulling at you?',sub:more?'That’s normal. Some urges take longer to pass, and this one isn’t done yet. Let’s keep going. You can stop whenever you’re ready.':'You’ve stayed with it a long time, and that counts. You can go another round. If urges keep coming back this strong, a therapist who does CBT or ACT can help more than any app.',skip:false});
     b3.insertAdjacentHTML('beforeend','<div style="flex:1"></div>');
-    if(more){ const k=pill('Keep going'); k.onclick=keepGoing; b3.actions.append(k); }
-    const l=pill(more?'I’m good, lock it in':'Lock it in',more?'pill glass':'pill'); l.onclick=lock; b3.actions.append(l);
+    const k=pill('Keep going'); k.onclick=keepGoing; b3.actions.append(k);
+    const l=pill('I’m good, lock it in','pill glass'); l.onclick=lock; b3.actions.append(l);
   };
 };
 
@@ -1673,12 +1693,94 @@ function finish(){
     ${s.plan?.iff&&s.plan?.then?`<p class="line-note">If I’m ${esc(s.plan.iff.toLowerCase())}, I’ll ${esc(s.plan.then.toLowerCase())}.</p>`:''}
     ${pat}${n>=3?`<p class="line-note warn">That’s ${n} times today. It’s been a rough one, and that’s okay. When it’s this often, a therapist who does CBT or ACT can help more than any app can. If you’re thinking about harming yourself, you can call or text 988, any time.</p>`:''}`;
   b.append(feedbackCard());
-  const h=pill('Done'); h.onclick=exitFlow; b.actions.append(h);
+  const h=pill('Next: the '+afterMins()+' minutes after'); h.onclick=()=>afterStage(); b.actions.append(h);
+  const sk=pill('I’m done for now','pill glass'); sk.onclick=exitFlow; b.actions.append(sk);
   if(!app.user){ b.insertAdjacentHTML('beforeend',`<p class="line-note" style="color:var(--muted)">${s.journaled?'Your journal entry isn’t saved yet. Make a free account to keep it, along with today’s date, what set it off and your before and after ratings.':'Want to keep this? Make a free account to save your sessions, count your days and keep a journal.'}</p>`);
     const sv=pill('Save my progress','pill glass'); sv.onclick=()=>openLogin(); b.actions.append(sv); }
   Voice.say(won?`From ${a} to ${z}. You rode it out.`:'You stayed with it. That counts.');
 }
 
+
+
+/* ============ the minutes after ============
+   Slips cluster right after a session ends: the urge has eased but isn't gone, and they're alone with the phone.
+   Self-control mostly works by avoiding temptation, not resisting it (Milyavskaya & Inzlicht 2017; Duckworth et al. 2016),
+   so the session doesn't just stop. It stays open for a while, checks in every 5 minutes, and one tap starts a quick round.
+   If they slip right after a session anyway, the next one runs longer. */
+const afterMins=()=>Store.get('afterMins',20);
+const QUICK=[['blocks','Stack blocks','The strongest one · 3 min'],['breathe','Breathe','Slow it down · 45 sec'],['dot','Follow the dot','Fades the picture · 40 sec'],['surf','Ride it out','Watch it pass · 90 sec']];
+function saveAfter(){ const s=app.session; if(!s?.after) return; s.after.left=Date.now();
+  const log=Store.get('sessions',[]), i=log.findIndex(x=>x.start===s.start); if(i>=0){ log[i].after=s.after; Store.set('sessions',log); } }
+function afterStage(){
+  teardown(); const s=app.session; app.idx=-1; app.afterMode=true; app.finished=true;
+  const first=!s.after; if(first) s.after={start:Date.now(),mins:afterMins(),backs:0,said:[]};
+  const A=s.after, total=A.mins*60, endAt=A.start+total*1000;
+  $('#prog').innerHTML=''; progress(0,true); setLabel(`The next ${A.mins} minutes`);
+  if(Date.now()>=endAt) return afterDone();
+  /* check-ins that passed while they were in a quick round aren't read out late */
+  for(let m=5;m<A.mins;m+=5) if(!first&&Date.now()-A.start>=m*60000&&!A.said.includes(m)) A.said.push(m);
+  const plan=s.plan?.hour;
+  const b=screen({title:first?'Stay with me a little longer.':'Back to the countdown.',
+    sub:`Right after an urge eases is when it most often sneaks back. Keep this open. ${plan?`Your plan: <b>${esc(plan.toLowerCase())}</b>.`:'Do something with your hands, away from where you were.'}`,skip:false});
+  const C=2*Math.PI*46;
+  b.innerHTML=`<div class="center"><div class="tring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="1.5"/><circle data-arc cx="50" cy="50" r="46" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}" style="transition:stroke-dashoffset .5s linear"/></svg><b data-t></b></div></div>
+    <p class="line-note" data-nx aria-live="polite"></p>`;
+  const back=pill('It’s coming back'); back.onclick=()=>quickRound();
+  const end=holdBtn('Hold to end early',()=>{ A.endedEarly=true; exitFlow(); },'Okay',1200); end.classList.add('glass');
+  b.actions.append(back,end);
+  wake();
+  if(first) Voice.say('This is the risky part. Stay with me a little longer.');
+  const nx=$('[data-nx]',b), t=$('[data-t]',b), arc=$('[data-arc]',b); let noteUntil=0;
+  const tick=()=>{ const el=(Date.now()-A.start)/1000, rem=Math.max(0,total-el);
+    if(rem<=0) return afterDone();
+    t.textContent=fmt(rem); arc.style.strokeDashoffset=C*(1-el/total);
+    const m=Math.floor(el/60/5)*5;
+    if(m>=5&&!A.said.includes(m)){ A.said.push(m); noteUntil=Date.now()+60000;
+      Voice.say(m===5?'Five minutes down. Still with me?':'Another five minutes down. Still with me?'); navigator.vibrate?.([10,60,10]); }
+    nx.textContent=Date.now()<noteUntil?`${m} minutes down. Still okay? If it’s coming back, tap below.`:`Next check-in in ${fmt((5*60)-(el%(5*60)))}`; };
+  tick(); every(500,tick);
+}
+function quickRound(){
+  teardown(); app.idx=-1; app.session.after.backs++;
+  const b=screen({title:'Quick round. Pick one.',sub:'Then you’re back to the countdown. It keeps running.',skip:false});
+  b.innerHTML=`<div class="list">${QUICK.map(([k,n,d])=>`<button type="button" class="row-btn" data-k="${k}"><div><b>${n}</b><span>${d}</span></div></button>`).join('')}</div>`;
+  $$('.row-btn',b).forEach(x=>x.onclick=()=>{ (app.session.after.quick||(app.session.after.quick=[])).push(x.dataset.k);
+    STEPS.push({id:x.dataset.k,...STEP_INFO[x.dataset.k]}); go(STEPS.length-1); });
+  const c=pill('Back to the countdown','pill glass'); c.onclick=()=>afterStage(); b.actions.append(c);
+}
+function afterDone(){
+  teardown(); app.idx=-1; const A=app.session.after; A.done=true; saveAfter();
+  const b=screen({title:'You made it through.',sub:`${A.mins} minutes past the session, and you held on. The riskiest stretch is behind you.`,skip:false,say:'Milo’s proud of you.'});
+  b.insertAdjacentHTML('beforeend','<div style="flex:1"></div>');
+  const d=pill('Done'); d.onclick=exitFlow; b.actions.append(d);
+  Voice.say('That’s it. The hardest part is behind you.');
+}
+
+/* After a slip, two quick questions. If it got them right after a session, the minutes after run longer next time. */
+function slipCheck(){
+  if(app.active) return;
+  const log=Store.get('sessions',[]), last=log[log.length-1]; if(!last||!last.end||last.checked) return;
+  const ago=Date.now()-last.end; if(ago<45*60000||ago>36*3600000) return;
+  const mark=()=>{ const l=Store.get('sessions',[]), i=l.findIndex(x=>x.start===last.start); if(i>=0){ l[i].checked=true; Store.set('sessions',l); } };
+  const m=sheet(`<div class="leave-top">${milo()}<div><h2>Quick check on last time.</h2><p class="sub">After your last session, did you stay clear? Be honest. It only helps this get better for you, and it stays on this device.</p></div></div>
+    <div class="actions"><button type="button" class="pill" data-ok>Yes, I held on</button><button type="button" class="pill glass" data-slip>No, I slipped</button><button type="button" class="quiet" data-urge>I’m having an urge right now</button><button type="button" class="quiet" data-x>Not now</button></div>`);
+  $('[data-x]',m).addEventListener('click',mark);
+  $('[data-urge]',m).onclick=()=>{ m.close(); startFlow($('#helpBtn')); };
+  $('[data-ok]',m).onclick=()=>{ mark(); $('.sheet',m).innerHTML=`<div class="leave-top">${milo()}<div><h2>That’s huge.</h2><p class="sub">Every urge you get through without giving in makes the next one a little easier to get through.</p></div></div><div class="actions"><button type="button" class="pill" data-x>Thanks</button></div>`; $('[data-x]',m).onclick=m.close; };
+  $('[data-slip]',m).onclick=()=>{
+    $('.sheet',m).innerHTML=`<div class="leave-top">${milo()}<div><h2>Thanks for being straight with yourself.</h2><p class="sub">A slip is information, not a verdict. Two quick taps.</p></div></div>
+      <p class="label">When was it?</p><div data-w></div><p class="label">What was going on?</p><div data-g></div><div class="actions" data-a></div>`;
+    const w=chips(['Right after it ended','Within the hour','Later that day'],false), g=chips(['Still on my phone','In bed','Bored','Stressed','Lonely','Something set me off','Just habit']);
+    $('[data-w]',m).append(w); $('[data-g]',m).append(g);
+    const sv=pill('Save'); sv.disabled=true; w.addEventListener('change',()=>sv.disabled=!w.values().length); $('[data-a]',m).append(sv);
+    sv.onclick=()=>{ const when=w.values()[0], soon=when!=='Later that day';
+      const sl=Store.get('slips',[]); sl.push({at:Date.now(),sid:last.start,when,what:g.values()}); Store.set('slips',sl.slice(-200)); mark();
+      let n=afterMins(); if(soon&&n<40){ n+=10; Store.set('afterMins',n); }
+      $('.sheet',m).innerHTML=`<div class="leave-top">${milo()}<div><h2>Got it.</h2><p class="sub">${soon?`That’s the exact window this is built for, so next time the minutes after your session run <b>${n} minutes</b> instead.`:'Next time, open this the moment it starts, before it builds.'} You’re still in this.</p></div></div>
+        <div class="actions"><button type="button" class="pill" data-x>Okay</button><a class="quiet" href="/relapsed-what-now/" style="text-align:center">What to do after a slip</a></div>`;
+      $('[data-x]',m).onclick=m.close; };
+  };
+}
 
 /* ============ Milo, the recovery buddy ============ */
 /* milo.png is the artist's own drawing, cut out of its background */
@@ -1761,7 +1863,7 @@ function startFlow(from){
   if(app.active) return;
   Count.once('helped'); Voice.unlock();
   const view=app.view==='dash'?$('#dash'):$('#home'), f=$('#flow'), d=reduce?0:1;
-  app.session={start:Date.now(),ratings:{},done:[],skipped:[]}; app.active=true; app.asked=false; app.finished=false;
+  app.session={start:Date.now(),ratings:{},done:[],skipped:[]}; app.active=true; app.asked=false; app.finished=false; app.afterMode=false;
   Music.start(); Orb.burst();
   /* moving forward: the page drifts toward you and blurs away, the rings and lines open past you */
   const out=view.animate([{opacity:1,transform:'scale(1)',filter:'blur(0px)'},{opacity:0,transform:'scale(1.06)',filter:'blur(8px)'}],
@@ -1777,6 +1879,7 @@ function startFlow(from){
   },460*d);
 }
 function exitFlow(){
+  if(app.afterMode){ saveAfter(); app.afterMode=false; }
   teardown(); app.active=false; Music.stop();
   app.decorAnim?.cancel();
   $$('.sheet-bg').forEach(x=>x.remove());
@@ -1903,6 +2006,7 @@ function miloChat(k){
   })();
 }
 function earlyOut(){
+  if(app.afterMode) return afterStage();
   const m=sheet(`<div class="leave-top">${milo()}<div><h2>Quieter isn’t gone.</h2><p class="sub">This is when most people stop, and when the urge comes back. Finish this step, then decide.</p></div></div>
     <div class="actions"><button type="button" class="pill" data-stay>Finish this step</button><button type="button" class="quiet" data-go>It’s really gone, wrap up</button></div>`,false);
   $('[data-stay]',m).onclick=()=>m.close();
@@ -2091,6 +2195,9 @@ const PAPERS=[
   ['Ride it out','A pilot study of mindfulness-based relapse prevention for compulsive sexual behaviour disorder','Holas et al. · Journal of Behavioral Addictions · 2020','https://pubmed.ncbi.nlm.nih.gov/33216012/','Thirteen men with compulsive sexual behavior spent much less time on porn after eight weeks of the same approach.'],
   ['Don’t fight it','Paradoxical effects of thought suppression','Wegner, Schneider, Carter & White · Journal of Personality and Social Psychology · 1987','10.1037/0022-3514.53.1.5','Trying not to think about something brought it back more often. That’s why these steps redirect the urge instead of suppressing it.'],
   ['Write it out','Experimental disclosure and its moderators: A meta-analysis','Frattaroli · Psychological Bulletin · 2006','10.1037/0033-2909.132.6.823','Across 146 studies, writing about thoughts and feelings had a small but reliable benefit.'],
+  ['The minutes after','What’s so great about self-control? Examining the importance of effortful self-control and temptation in predicting real-life depletion and goal attainment','Milyavskaya & Inzlicht · Social Psychological and Personality Science · 2017','10.1177/1948550616679237','Students who ran into fewer temptations reached more of their goals. Resisting harder didn’t help. That’s why the session doesn’t just stop: it stays with you through the risky minutes after.'],
+  ['The minutes after','Situational strategies for self-control','Duckworth, Gendler & Gross · Perspectives on Psychological Science · 2016','10.1177/1745691615623247','Changing your situation ahead of time is easier and works better than resisting in the moment. That’s why every session ends with a blocker and a countdown, not just a pep talk.'],
+  ['The minutes after','A multilab preregistered replication of the ego-depletion effect','Hagger et al. · Perspectives on Psychological Science · 2016','10.1177/1745691616652873','Across 23 labs and over 2,000 people, the idea that willpower runs out like a battery found close to no support. Giving in after a session isn’t a sign you’re weak.'],
   ['Lock it in','Implementation intentions and goal achievement: A meta-analysis of effects and processes','Gollwitzer & Sheeran · Advances in Experimental Social Psychology · 2006','10.1016/S0065-2601(06)38002-1','Across 94 tests, deciding in advance “if this happens, I’ll do that” made people much more likely to follow through.'],
   ['After a slip','First lapses to smoking: Within-subjects analysis of real-time reports','Shiffman et al. · Journal of Consulting and Clinical Psychology · 1996','10.1037/0022-006X.64.2.366','People who felt like giving up after a first slip slipped again sooner. That’s why a slip pauses your count instead of erasing it.'],
   ['No shame here','Pornography problems due to moral incongruence: An integrative model with a systematic review and meta-analysis','Grubbs et al. · Archives of Sexual Behavior · 2019','10.1007/s10508-018-1248-x','Shame and moral conflict made people feel more addicted, apart from how much they actually watched. That’s why nothing here shames you.']
@@ -2099,7 +2206,7 @@ function openScience(){
   sheet(`<div class="sheet-top"><p class="mono">The science</p>${X}</div><h2>The research behind every step.</h2>
     <p class="sub">Here’s the research each step is built on, starting with studies on porn itself. Tap a title to read it yourself, or open it as a <a href="/science/" style="color:var(--text)">full page</a>.</p>
     <p class="mono" style="margin-top:6px">How your path is chosen</p>
-    <p class="sub">Every session starts the same way: check in, step away from where you were (Hallberg et al. 2019; Bőthe et al. 2021), name what led here, and call out the excuses the urge makes, swapping each for what’s actually true, the way CBT programs teach (Allen et al. 2017; Bőthe et al. 2021). Then 20 pushups, because short, hard exercise cuts cravings fastest (Haasova et al. 2013). Next come two steps picked for what set you off (below), and every path includes stacking blocks, the only craving game tested on sex cravings too (Skorka-Brown et al. 2015). Every session then closes the same way: think through how you’d feel afterwards, which cut cravings by about a third (Kober et al. 2010), ride out what’s left of the urge (Crosby &amp; Twohig 2016; Holas et al. 2020), think about what matters (Todorovic et al. 2023), and make an if-then plan (Gollwitzer &amp; Sheeran 2006). Before your plan, you write it out, because tracking what happened, especially on paper, helps people reach their goals (Harkin et al. 2016). If the urge is still strong at the end, you can keep going with a brisk walk, which held cravings down for close to an hour (Taylor &amp; Katomeri 2007).</p>
+    <p class="sub">Every session starts the same way: check in, step away from where you were (Hallberg et al. 2019; Bőthe et al. 2021), name what led here, and call out the excuses the urge makes, swapping each for what’s actually true, the way CBT programs teach (Allen et al. 2017; Bőthe et al. 2021). Then 10 or 20 pushups, because short, hard exercise cuts cravings fastest (Haasova et al. 2013). Next come two steps picked for what set you off (below), and every path includes stacking blocks, the only craving game tested on sex cravings too (Skorka-Brown et al. 2015). Every session then closes the same way: think through how you’d feel afterwards, which cut cravings by about a third (Kober et al. 2010), ride out what’s left of the urge (Crosby &amp; Twohig 2016; Holas et al. 2020), think about what matters (Todorovic et al. 2023), and make an if-then plan (Gollwitzer &amp; Sheeran 2006). Before your plan, you write it out, because tracking what happened, especially on paper, helps people reach their goals (Harkin et al. 2016). If the urge is still strong at the end, you can keep going with a brisk walk, which held cravings down for close to an hour (Taylor &amp; Katomeri 2007). And the session doesn’t just stop. The minutes right after are when urges most often sneak back, so it stays open with a countdown and check-ins, and one tap starts a quick round. Self-control mostly comes from avoiding temptation, not out-muscling it (Milyavskaya &amp; Inzlicht 2017; Duckworth et al. 2016).</p>
     <p class="sub">How strong the urge is matters too. Distraction works better than reflection when emotions run high (Sheppes et al. 2011, 2014). So your path is set by two things. First, how strong it is. At 6 out of 10 or above, you also turn on a content blocker or Screen Time limit right away. Cutting off easy access is a core move in the CBT programs (Hallberg et al. 2019; Bőthe et al. 2021). Your movement round runs longer, because steady moderate effort is what cuts cravings, more than going all out (Haasova et al. 2014). Distracting steps come first. A silent muscle hold is added, since holds cut cravings too (Ussher et al. 2006). And riding it out comes before thinking it through. Demanding tasks like the blocks beat simple distraction (Dodds et al. 2019), which is why they’re in every path. Second, what set it off decides the two middle steps:</p>
     <div class="tracks">${TRIGGERS.map(t=>`<div class="track"><b>${t.t}</b><span class="mono">Milder · ${t.path.map(id=>STEP_INFO[id].label).join(' · ')}</span><span class="mono">6 or above · ${t.hi.map(id=>STEP_INFO[id].label).join(' · ')} · Hold it</span><p>${t.why}</p></div>`).join('')}</div>
     <div>${PAPERS.map(([step,title,cite,doi,find])=>`<div class="paper"><span class="mono">${step}</span><a href="${doi.startsWith('http')?doi:'https://doi.org/'+doi}" target="_blank" rel="noopener">${title}</a><span class="cite">${cite}</span><p class="find">${find}</p></div>`).join('')}
@@ -2145,6 +2252,7 @@ function refreshHome(animate=true){
   } else { hide.hidden=true; show.hidden=false; (v==='dash'?Orb:Streak).stop(); layoutHero(); }
 }
 refreshHome(false);
+if(location.hash!=='#help') setTimeout(slipCheck,1800);
 /* offline support, https only so local testing never serves stale files */
 if('serviceWorker' in navigator&&location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
